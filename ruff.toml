@@ -5,17 +5,17 @@ preview = true
 select = ["ALL"]
 ignore = [
     "ANN",
-    "ARG001",
-    "CPY001",
+    "unused-function-argument",
+    "missing-copyright-notice",
     "D",
-    "E501",
+    "line-too-long",
     "FBT",
     "FIX",
     "PLR091",
     "PT",
-    "S101",
+    "assert",
     "T20",
     "TD",
-    "PLC0415",
-    "PLR6301",
+    "import-outside-top-level",
+    "no-self-use",
 ]
