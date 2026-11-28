@@ -1,0 +1,21 @@
+target-version = "py315"
+preview = true
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "ANN",
+    "unused-function-argument",
+    "missing-copyright-notice",
+    "D",
+    "line-too-long",
+    "FBT",
+    "FIX",
+    "PLR091",
+    "PT",
+    "assert",
+    "T20",
+    "TD",
+    "import-outside-top-level",
+    "no-self-use",
+]

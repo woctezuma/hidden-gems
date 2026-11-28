@@ -7,7 +7,11 @@ from pathlib import Path
 import steamspypi
 
 from src.appids import APP_ID_CONTRADICTION, appid_hidden_gems_reference_set
-from src.compute_bayesian_rating import choose_prior, compute_bayesian_score
+from src.compute_bayesian_rating import (
+    BayesianPrior,
+    choose_prior,
+    compute_bayesian_score,
+)
 from src.compute_wilson_score import compute_wilson_score
 from src.game import Game
 
@@ -30,19 +34,8 @@ def get_leading_comment() -> str:
     )
 
 
-def _compute_prior(data: dict) -> dict:
-    # Construct observation structure used to compute a prior for the inference of a Bayesian rating
-    observations = {}
-    for appid, app_data in data.items():
-        num_positive_reviews = app_data["positive"]
-        num_negative_reviews = app_data["negative"]
-        num_votes = num_positive_reviews + num_negative_reviews
-        if num_votes > 0:
-            observations[appid] = {
-                "score": num_positive_reviews / num_votes,
-                "num_votes": num_votes,
-            }
-    prior = choose_prior(observations)
+def _compute_prior(games: dict[str, Game]) -> BayesianPrior:
+    prior = choose_prior(games)
     print(f"Prior: {prior}")
     return prior
 
@@ -50,8 +43,7 @@ def _compute_prior(data: dict) -> dict:
 def _create_game_from_steamspy_data(
     appid: str,
     app_data: dict,
-    prior: dict,
-    quantile_for_our_wilson_score: float,
+    quantile_for_our_own_wilson_score: float,
 ) -> Game | None:
     num_positive_reviews = app_data["positive"]
     num_negative_reviews = app_data["negative"]
@@ -59,21 +51,10 @@ def _create_game_from_steamspy_data(
     wilson_score = compute_wilson_score(
         num_positive_reviews,
         num_negative_reviews,
-        quantile_for_our_wilson_score,
+        quantile_for_our_own_wilson_score,
     )
 
-    num_votes = num_positive_reviews + num_negative_reviews
-    if num_votes > 0:
-        # Construct game structure used to compute Bayesian rating
-        game_for_bayesian = {
-            "score": num_positive_reviews / num_votes,
-            "num_votes": num_votes,
-        }
-        bayesian_rating = compute_bayesian_score(game_for_bayesian, prior)
-    else:
-        bayesian_rating = None
-
-    if wilson_score is None or bayesian_rating is None:
+    if wilson_score is None:
         print(f"Game with no review:\t{app_data['name']}\t(appID={appid})")
         return None
 
@@ -87,7 +68,7 @@ def _create_game_from_steamspy_data(
         appid=appid,
         name=app_data["name"],
         wilson_score=wilson_score,
-        bayesian_rating=bayesian_rating,
+        bayesian_rating=None,
         num_owners=num_owners,
         num_players=app_data.get("players_forever"),
         median_playtime=app_data["median_forever"],
@@ -106,12 +87,10 @@ def create_games_dictionary(
     data: dict,
     output_filename: str | Path,
     appid_reference_set: set[str] | None = None,
-    quantile_for_our_wilson_score: float = 0.95,
+    quantile_for_our_own_wilson_score: float = 0.95,
 ) -> None:
     if appid_reference_set is None:
         appid_reference_set = {APP_ID_CONTRADICTION}
-
-    prior = _compute_prior(data)
 
     games = {}
     for appid_original, app_data in data.items():
@@ -119,8 +98,7 @@ def create_games_dictionary(
         game = _create_game_from_steamspy_data(
             appid,
             app_data,
-            prior,
-            quantile_for_our_wilson_score,
+            quantile_for_our_own_wilson_score,
         )
 
         # Make sure the output dictionary includes the game which will be chosen as a reference of a "hidden gem"
@@ -135,6 +113,10 @@ def create_games_dictionary(
 
         if game:
             games[appid] = game
+
+    prior = _compute_prior(games)
+    for game in games.values():
+        game.bayesian_rating = compute_bayesian_score(game, prior)
 
     # Save the dictionary to a JSON file
     _save_games_to_json(games, output_filename)
