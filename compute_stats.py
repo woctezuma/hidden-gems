@@ -48,9 +48,45 @@ def compute_game_score(
     return quality_measure * decreasing_fun(popularity_measure, alpha)
 
 
-def decreasing_fun(x, alpha):
-    # Decreasing function
+def decreasing_fun(x: float | np.ndarray, alpha: float) -> float | np.ndarray:
+    # Decreasing function, applied element-wise when x is an array
     return alpha / (alpha + x)
+
+
+def compute_games_scores(
+    games: dict[str, Game | dict],
+    alpha: float,
+    language: str | None = None,
+    popularity_measure_str: PopularityMeasure = "num_owners",
+    quality_measure_str: QualityMeasure = "wilson_score",
+) -> np.ndarray:
+    # Objective: compute the scores of all the games at once, with vectorized operations
+    games_list = list(games.values())
+    if language is None:
+        quality_measures = np.array(
+            [getattr(game, quality_measure_str) for game in games_list],
+            dtype=float,
+        )
+        if popularity_measure_str == "num_reviews":
+            popularity_measures = np.array(
+                [game.num_votes for game in games_list],
+                dtype=float,
+            )
+        else:
+            popularity_measures = np.array(
+                [game.num_owners for game in games_list],
+                dtype=float,
+            )
+    else:
+        quality_measures = np.array(
+            [game[language][quality_measure_str] for game in games_list],
+            dtype=float,
+        )
+        popularity_measures = np.array(
+            [game[language][popularity_measure_str] for game in games_list],
+            dtype=float,
+        )
+    return quality_measures * decreasing_fun(popularity_measures, alpha)
 
 
 def rank_games(
@@ -97,17 +133,15 @@ def rank_games(
         filtered_app_ids_to_hide = set()
 
     # Rank all the Steam games
-    sorted_games = sorted(
-        games.values(),
-        key=lambda g: compute_game_score(
-            g,
-            alpha,
-            language,
-            popularity_measure_str,
-            quality_measure_str,
-        ),
-        reverse=True,
+    games_list = list(games.values())
+    scores = compute_games_scores(
+        games,
+        alpha,
+        language,
+        popularity_measure_str,
+        quality_measure_str,
     )
+    sorted_games = [games_list[i] for i in np.argsort(-scores, kind="stable")]
 
     if language is None:
         sorted_game_ids = [g.appid for g in sorted_games]
@@ -208,7 +242,7 @@ def optimize_for_alpha(
         try:
             optimal_power = np.log10(optimal_alpha)
             print(f"alpha = 10^{optimal_power:.2f}")
-        except (ValueError, RuntimeWarning):
+        except ValueError, RuntimeWarning:
             print(f"alpha = {optimal_alpha:.2f}")
 
     return [optimal_alpha]

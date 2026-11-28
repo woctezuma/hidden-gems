@@ -16,3 +16,13 @@ class Game:
     num_positive_reviews: int
     num_negative_reviews: int
     should_appear_in_ranking: bool = True
+
+    @property
+    def num_votes(self) -> int:
+        return self.num_positive_reviews + self.num_negative_reviews
+
+    @property
+    def score(self) -> float | None:
+        if self.num_votes == 0:
+            return None
+        return self.num_positive_reviews / self.num_votes

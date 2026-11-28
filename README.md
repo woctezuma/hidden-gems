@@ -81,14 +81,14 @@ The ranking of hidden gems is favorably biased towards high-quality games which 
 <!-- Definitions -->
 
   [Build]: <https://github.com/woctezuma/hidden-gems/actions>
-  [Build image]: <https://github.com/woctezuma/hidden-gems/workflows/Python application/badge.svg?branch=master>
+  [Build image]: <https://github.com/woctezuma/hidden-gems/workflows/Python application/badge.svg?branch=main>
 
   [PyUp]: https://pyup.io/repos/github/woctezuma/hidden-gems/
   [Dependency image]: https://pyup.io/repos/github/woctezuma/hidden-gems/shield.svg
   [Python3 image]: https://pyup.io/repos/github/woctezuma/hidden-gems/python-3-shield.svg
 
   [Codecov]: https://codecov.io/gh/woctezuma/hidden-gems
-  [Codecov image]: https://codecov.io/gh/woctezuma/hidden-gems/branch/master/graph/badge.svg
+  [Codecov image]: https://codecov.io/gh/woctezuma/hidden-gems/branch/main/graph/badge.svg
 
   [codacy]: https://www.codacy.com/app/woctezuma/hidden-gems
   [codacy image]: https://api.codacy.com/project/badge/Grade/78cb31aae3514de8b792760bf3fa814f

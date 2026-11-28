@@ -21,7 +21,12 @@ from compute_stats import (
 )
 from create_dict_using_json import get_mid_of_interval
 from src.appids import appid_hidden_gems_reference_set
-from src.compute_bayesian_rating import choose_prior, compute_bayesian_score
+from src.compute_bayesian_rating import (
+    BayesianPrior,
+    ReviewObservation,
+    choose_prior,
+    compute_bayesian_score,
+)
 from src.compute_wilson_score import compute_wilson_score
 
 
@@ -207,8 +212,12 @@ def compute_review_language_distribution(
     return review_language_distribution
 
 
-def _calculate_prior(observations: dict, *, verbose: bool = False) -> dict:
-    prior = choose_prior(observations)
+def _calculate_prior(
+    observations: dict[str, ReviewObservation],
+    *,
+    verbose: bool = False,
+) -> BayesianPrior:
+    prior = choose_prior(observations, verbose=verbose)
     if verbose:
         print(f"Prior: {prior!r}")
     return prior
@@ -220,7 +229,7 @@ def choose_language_independent_prior(
     *,
     verbose: bool = False,
     appid_list: list[str] | None = None,
-) -> dict[str, dict]:
+) -> dict[str, BayesianPrior]:
     # Construct observation structure used to compute a prior for the inference of a Bayesian rating
     observations = {}
     for appid, app_data in steam_spy_dict.items():
@@ -230,10 +239,10 @@ def choose_language_independent_prior(
         num_neg = app_data["negative"]
         num_votes = num_pos + num_neg
         if num_votes > 0:
-            observations[appid] = {
-                "score": num_pos / num_votes,
-                "num_votes": num_votes,
-            }
+            observations[appid] = ReviewObservation(
+                score=num_pos / num_votes,
+                num_votes=num_votes,
+            )
     common_prior = _calculate_prior(observations, verbose=verbose)
     return dict.fromkeys(all_languages, common_prior)
 
@@ -243,7 +252,7 @@ def choose_language_specific_prior(
     all_languages: list[str],
     *,
     verbose: bool = False,
-) -> dict[str, dict]:
+) -> dict[str, BayesianPrior]:
     # For each language, compute the prior to be used for the inference of a Bayesian rating
     language_specific_prior = {}
     for language in all_languages:
@@ -254,10 +263,10 @@ def choose_language_specific_prior(
             num_neg = lang_features.get("voted_down", 0)
             num_votes = num_pos + num_neg
             if num_votes > 0:
-                observations[appid] = {
-                    "score": num_pos / num_votes,
-                    "num_votes": num_votes,
-                }
+                observations[appid] = ReviewObservation(
+                    score=num_pos / num_votes,
+                    num_votes=num_votes,
+                )
         prior = _calculate_prior(observations, verbose=verbose)
         language_specific_prior[language] = prior
         if verbose:
@@ -321,7 +330,7 @@ def prepare_dictionary_for_ranking_of_hidden_gems(
         try:
             owners_str = steam_spy_dict[app_id]["owners"]
             num_owners_for_all_languages = float(owners_str)
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             num_owners_for_all_languages = (
                 get_mid_of_interval(owners_str)
                 if "owners" in steam_spy_dict.get(app_id, {})
@@ -344,13 +353,13 @@ def prepare_dictionary_for_ranking_of_hidden_gems(
             )
 
             if num_reviews > 0:
-                # Construct game structure used to compute Bayesian rating
-                game_for_bayesian = {
-                    "score": num_pos / num_reviews,
-                    "num_votes": num_reviews,
-                }
+                # Construct observation structure used to compute the Bayesian rating
+                observation = ReviewObservation(
+                    score=num_pos / num_reviews,
+                    num_votes=num_reviews,
+                )
                 bayesian_rating = compute_bayesian_score(
-                    game_for_bayesian,
+                    observation,
                     prior[language],
                 )
             else:
