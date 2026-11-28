@@ -1,0 +1,21 @@
+target-version = "py315"
+preview = true
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "ANN",
+    "ARG001",
+    "CPY001",
+    "D",
+    "E501",
+    "FBT",
+    "FIX",
+    "PLR091",
+    "PT",
+    "S101",
+    "T20",
+    "TD",
+    "PLC0415",
+    "PLR6301",
+]

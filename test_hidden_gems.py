@@ -4,6 +4,7 @@ import compute_regional_stats
 import compute_stats
 import create_dict_using_json
 from src import appids, compute_bayesian_rating, compute_wilson_score
+from src.game import Game
 
 
 class TestAppidsMethods(unittest.TestCase):
@@ -24,15 +25,33 @@ class TestComputeWilsonScoreMethods(unittest.TestCase):
         assert compute_wilson_score.main()
 
 
+def make_game(name: str, num_pos: int, num_neg: int) -> Game:
+    return Game(
+        appid=name,
+        name=name,
+        wilson_score=None,
+        bayesian_rating=None,
+        num_owners=0,
+        num_players=None,
+        median_playtime=0,
+        average_playtime=0,
+        num_positive_reviews=num_pos,
+        num_negative_reviews=num_neg,
+    )
+
+
 class TestComputeBayesianRatingMethods(unittest.TestCase):
     def test_choose_prior(self) -> None:
         observations = {
-            "Blockbuster": {"score": 0.85, "num_votes": 1000},
-            "Average game": {"score": 0.75, "num_votes": 100},
-            "Hidden gem": {"score": 0.95, "num_votes": 10},
+            "Blockbuster": make_game("Blockbuster", 850, 150),
+            "Average game": make_game("Average game", 75, 25),
+            "Hidden gem": make_game("Hidden gem", 19, 1),
         }
         bayes_prior = compute_bayesian_rating.choose_prior(observations, verbose=True)
-        self.assertDictEqual(bayes_prior, {"score": 0.85, "num_votes": 100})
+        assert bayes_prior == compute_bayesian_rating.BayesianPrior(
+            score=0.85,
+            num_votes=100,
+        )
 
     def test_main(self) -> None:
         assert compute_bayesian_rating.main()

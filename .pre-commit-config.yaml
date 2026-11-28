@@ -5,12 +5,5 @@ repos:
     rev: v0.14.13
     hooks:
     - id: ruff-check
-      args: [
-      --fix,
-      --unsafe-fixes,
-      --target-version, "py314",
-      --preview,
-      --select, "ALL",
-      --ignore, "ANN,ARG001,CPY001,D,E501,FBT,FIX,PLR091,PT,S101,T20,TD,PLC0415,PLR6301"
-      ]
+      args: [--fix, --unsafe-fixes]
     - id: ruff-format
