@@ -17,6 +17,7 @@ from src.game import Game
 
 QualityMeasure = Literal["wilson_score", "bayesian_rating"]
 PopularityMeasure = Literal["num_owners", "num_reviews"]
+_LOG_ALPHA_BOUNDS = (-700.0, 700.0)
 
 
 def compute_game_score(
@@ -127,8 +128,6 @@ def rank_games(
 
     if appid_reference_set is None:
         appid_reference_set = {APP_ID_CONTRADICTION}
-    if filtered_app_ids_to_show is None:
-        filtered_app_ids_to_show = set()
     if filtered_app_ids_to_hide is None:
         filtered_app_ids_to_hide = set()
 
@@ -175,7 +174,7 @@ def rank_games(
     for game in sorted_games:
         appid = game.appid if language is None else game["appid"]
         if (
-            (not filtered_app_ids_to_show or appid in filtered_app_ids_to_show)
+            (filtered_app_ids_to_show is None or appid in filtered_app_ids_to_show)
             and (not filtered_app_ids_to_hide or appid not in filtered_app_ids_to_hide)
             and (
                 game.should_appear_in_ranking
@@ -212,17 +211,24 @@ def optimize_for_alpha(
     if appid_reference_set is None:
         appid_reference_set = {APP_ID_CONTRADICTION}
 
-    # Goal: find the optimal value for alpha by minimizing the rank of games chosen as references of "hidden gems"
+    if not games:
+        msg = "At least one game is required to optimize alpha."
+        raise ValueError(msg)
+    if not appid_reference_set.intersection(games):
+        msg = "At least one reference game must be present to optimize alpha."
+        raise ValueError(msg)
+
     def function_to_minimize(x):
-        return rank_games(
+        objective_value = rank_games(
             games,
-            x[0],
+            float(np.exp(x[0])),
             appid_reference_set,
             language,
             popularity_measure_str,
             quality_measure_str,
             verbose=False,
         )[0]
+        return objective_value if np.isfinite(objective_value) else np.inf
 
     if language is None:
         if popularity_measure_str == "num_reviews":
@@ -234,16 +240,33 @@ def optimize_for_alpha(
     else:
         vec = [g[language][popularity_measure_str] for g in games.values()]
 
-    x0 = 1 + np.max(vec)
-    res = minimize(fun=function_to_minimize, x0=[x0], method="Nelder-Mead")
-    optimal_alpha = res.x[0]
+    popularity_measures = np.asarray(vec, dtype=float)
+    if not np.all(np.isfinite(popularity_measures)) or np.any(
+        popularity_measures < 0,
+    ):
+        msg = "Popularity measures must be finite and non-negative."
+        raise ValueError(msg)
 
+    initial_log_alpha = float(
+        np.clip(
+            np.log1p(np.max(popularity_measures)),
+            *_LOG_ALPHA_BOUNDS,
+        ),
+    )
+    res = minimize(
+        fun=function_to_minimize,
+        x0=[initial_log_alpha],
+        method="Nelder-Mead",
+        bounds=[_LOG_ALPHA_BOUNDS],
+    )
+    if not res.success:
+        msg = f"Alpha optimization failed: {res.message}"
+        raise RuntimeError(msg)
+
+    optimal_alpha = float(np.exp(res.x[0]))
     if verbose:
-        try:
-            optimal_power = np.log10(optimal_alpha)
-            print(f"alpha = 10^{optimal_power:.2f}")
-        except ValueError, RuntimeWarning:
-            print(f"alpha = {optimal_alpha:.2f}")
+        optimal_power = np.log10(optimal_alpha)
+        print(f"alpha = 10^{optimal_power:.2f}")
 
     return [optimal_alpha]
 

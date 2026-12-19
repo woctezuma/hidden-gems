@@ -33,15 +33,6 @@ jobs:
       run: |
         ruff check .
         ruff format --check .
-    - name: Get steamspy test data
-      run: |
-        git clone https://github.com/woctezuma/steamspy-data.git
-        mv steamspy-data/steamspy.json .
-        python overwrite_steamspy_data.py
-    - name: Get regional test data
-      run: |
-        git clone https://github.com/woctezuma/hidden-gems-data.git
-        mv hidden-gems-data/*.txt .
     - name: Test with pytest
       run: |
         pytest --cov=./ --cov-report=xml
